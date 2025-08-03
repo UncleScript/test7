@@ -1,0 +1,101 @@
+-- Inside ReplicatedStorage
+Instance.new("RemoteEvent", game.ReplicatedStorage).Name = "TradeRequestEvent"
+Instance.new("RemoteEvent", game.ReplicatedStorage).Name = "TradeUpdateEvent"
+Instance.new("RemoteEvent", game.ReplicatedStorage).Name = "TradeConfirmEvent"
+Instance.new("RemoteEvent", game.ReplicatedStorage).Name = "TradeCancelEvent"
+
+local TradeRequestEvent = game.ReplicatedStorage:WaitForChild("TradeRequestEvent")
+local TradeUpdateEvent = game.ReplicatedStorage:WaitForChild("TradeUpdateEvent")
+local TradeConfirmEvent = game.ReplicatedStorage:WaitForChild("TradeConfirmEvent")
+local TradeCancelEvent = game.ReplicatedStorage:WaitForChild("TradeCancelEvent")
+
+local activeTrades = {}
+
+-- Trade Request
+TradeRequestEvent.OnServerEvent:Connect(function(fromPlayer, toPlayer)
+	if not toPlayer or not toPlayer:IsA("Player") then return end
+	
+	toPlayer:WaitForChild("PlayerGui"):WaitForChild("TradeRequestUI").Enabled = true
+	toPlayer.PlayerGui.TradeRequestUI.FromPlayer.Value = fromPlayer.Name
+end)
+
+-- Accept Trade
+game.ReplicatedStorage.AcceptTrade.OnServerEvent:Connect(function(player, fromPlayerName)
+	local fromPlayer = game.Players:FindFirstChild(fromPlayerName)
+	if fromPlayer then
+		activeTrades[player] = { partner = fromPlayer, offer = {} }
+		activeTrades[fromPlayer] = { partner = player, offer = {} }
+
+		fromPlayer:WaitForChild("PlayerGui").TradeMenuUI.Enabled = true
+		player:WaitForChild("PlayerGui").TradeMenuUI.Enabled = true
+	end
+end)
+
+-- Trade Cancel
+TradeCancelEvent.OnServerEvent:Connect(function(player)
+	local trade = activeTrades[player]
+	if trade then
+		local partner = trade.partner
+		if partner then
+			partner:WaitForChild("PlayerGui").TradeMenuUI.Enabled = false
+		end
+		player:WaitForChild("PlayerGui").TradeMenuUI.Enabled = false
+		activeTrades[player] = nil
+		activeTrades[partner] = nil
+	end
+end)
+
+-- Confirm Trade
+TradeConfirmEvent.OnServerEvent:Connect(function(player)
+	local trade = activeTrades[player]
+	if trade and trade.partner then
+		local partner = trade.partner
+		local partnerTrade = activeTrades[partner]
+		
+		-- For simplicity, just print offers
+		print(player.Name .. " offers:", trade.offer)
+		print(partner.Name .. " offers:", partnerTrade.offer)
+
+		-- Normally, here you'd move items from one inventory to another
+
+		player:WaitForChild("PlayerGui").TradeMenuUI.Enabled = false
+		partner:WaitForChild("PlayerGui").TradeMenuUI.Enabled = false
+		activeTrades[player] = nil
+		activeTrades[partner] = nil
+	end
+end)
+
+local TradeUpdateEvent = game.ReplicatedStorage:WaitForChild("TradeUpdateEvent")
+local TradeConfirmEvent = game.ReplicatedStorage:WaitForChild("TradeConfirmEvent")
+local TradeCancelEvent = game.ReplicatedStorage:WaitForChild("TradeCancelEvent")
+
+script.Parent.CancelButton.MouseButton1Click:Connect(function()
+	TradeCancelEvent:FireServer()
+end)
+
+script.Parent.ConfirmButton.MouseButton1Click:Connect(function()
+	TradeConfirmEvent:FireServer()
+end)
+
+script.Parent.AddItemButton.MouseButton1Click:Connect(function()
+	local item = "Carrot" -- Example only
+	TradeUpdateEvent:FireServer(item)
+end)
+
+local TradeRequestEvent = game.ReplicatedStorage:WaitForChild("TradeRequestEvent")
+
+script.Parent.MouseButton1Click:Connect(function()
+	local targetPlayer = game.Players:GetPlayers()[2] -- Example: get another player
+	if targetPlayer then
+		TradeRequestEvent:FireServer(targetPlayer)
+	end
+end)
+
+game.Players.PlayerAdded:Connect(function(player)
+	local inv = Instance.new("Folder", player)
+	inv.Name = "Inventory"
+	
+	local carrot = Instance.new("IntValue", inv)
+	carrot.Name = "Carrot"
+	carrot.Value = 5
+end)
